@@ -7,10 +7,14 @@ PKG_RELEASE:=1
 include $(INCLUDE_DIR)/package.mk
 
 define Package/wan-manager
-        DEPENDS:=+lua +libubus-lua +libuci-lua +luasocket
+        DEPENDS:=+lua +libubus-lua +libuci-lua +luasocket +libubox-lua
         SECTION:=utils
         CATEGORY:=Utilities
         TITLE:=WAN interface manager
+endef
+
+define Package/wan-manager/conffiles
+/etc/config/wan-manager
 endef
 
 define Build/Compile
