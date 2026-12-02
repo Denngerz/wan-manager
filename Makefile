@@ -27,7 +27,8 @@ define Package/wan-manager/install
 	$(INSTALL_BIN) ./files/wan-manager.init $(1)/etc/init.d/wan-manager
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_CONF) ./files/wan-manager.config $(1)/etc/config/wan-manager
-
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) ./files/wan-manager.defaults $(1)/etc/uci-defaults/99-wan-manager
 endef
 
 $(eval $(call BuildPackage,wan-manager))

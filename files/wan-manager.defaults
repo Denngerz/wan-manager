@@ -1,0 +1,25 @@
+#!/bin/sh
+
+uci -q get wan-manager.general >/dev/null || {
+    uci set wan-manager.general=wan-manager
+    uci set wan-manager.general.enabled='1'
+    uci set wan-manager.general.interval='5'
+    uci set wan-manager.general.max_failed='3'
+    uci add_list wan-manager.general.ping_host='8.8.8.8'
+    uci add_list wan-manager.general.ping_host='1.1.1.1'
+}
+
+uci -q get wan-manager.general.priority >/dev/null || {
+    zone=$(uci show firewall | sed -n "s/^firewall\.\([^.]*\)\.name='wan'$/\1/p")
+    for i in $(uci -q get firewall.$zone.network); do
+        proto=$(uci -q get network.$i.proto) || continue
+        [ "$proto" = "dhcpv6" ] && continue
+        echo "$(uci -q get network.$i.metric || echo 0) $i"
+    done | sort -n | while read m i; do
+        uci add_list wan-manager.general.priority="$i"
+    done
+}
+
+uci commit wan-manager
+
+exit 0

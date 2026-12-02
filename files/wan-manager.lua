@@ -8,15 +8,23 @@ conn = ubus.connect()
 local wans = {}
 local is_wan = {}
 local current_wan = ""
-local interval = 0
+local interval = 5000
 
 local function log(msg) 
     os.execute("logger -t wan-manager '" .. msg .. "'") 
 end
 
+local hosts = {}
+local no_hosts_logged = false
+
 local function reachable(dev)
     if not dev then return false end
-    return os.execute("ping -I " .. dev .. " -c3 -W2 8.8.8.8 >/dev/null 2>&1") == 0
+    for _, h in ipairs(hosts) do
+        if os.execute("ping -I " .. dev .. " -c1 -W2 " .. h .. " >/dev/null 2>&1") == 0 then
+            return true
+        end
+    end
+    return false
 end
 
 local last_state = {}
@@ -27,6 +35,9 @@ local count = {}
 local function check(name, w)
     local ok = (w.up and reachable(w.dev)) and true or false
     if last_state[name] == nil then last_state[name] = ok end
+
+    local x = require("uci").cursor()
+    FAIL_LIMIT = tonumber(x:get("wan-manager", "general", "max_failed")) or 3
 
     if ok ~= last_state[name] then
         count[name] = (count[name] or 0) + 1
@@ -98,7 +109,18 @@ function update()
     rescan()
     local x = require("uci").cursor()
     local prio = x:get("wan-manager", "general", "priority") or {}
-    interval = tonumber(x:get("wan-manager", "general", "interval")) or 5000
+    interval = (tonumber(x:get("wan-manager", "general", "interval")) or 5) * 1000
+    
+    hosts = x:get("wan-manager", "general", "ping_host") or {}
+    if type(hosts) == "string" then hosts = { hosts } end
+    if #hosts == 0 then
+        if not no_hosts_logged then
+            log("no ping_host configured, connectivity checks disabled")
+            no_hosts_logged = true
+        end
+        return
+    end
+    no_hosts_logged = false
 
     for name, w in pairs(wans) do
         if w.metric == 1 and current_wan == "" then
